@@ -976,10 +976,33 @@ export function useWorkspaceData() {
         ...dedupe,
       });
     } catch (error) {
-      console.error('Automation setting saved, but engine sync failed:', error);
+      console.error('Automation engine sync failed:', error);
+
+      // If enabling could not be acknowledged by the backend, revert Firestore
+      // to OFF so the UI never claims automation is running when it is not.
+      if (nextValue) {
+        try {
+          if (activeAccountId && SCHEMA_LIMITS.ID_PATTERN.test(activeAccountId)) {
+            await updateDoc(doc(db, 'users', uid, 'accountConfigs', activeAccountId), {
+              automationEnabled: false,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            await updateDoc(doc(db, 'users', uid), {
+              automationEnabled: false,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (rollbackError) {
+          console.error('Could not roll back failed Auto-Reply enable:', rollbackError);
+        }
+      }
+
       showToast(
         'error',
-        'Your Auto-Reply setting was saved, but the automation service could not sync yet. It will retry automatically.',
+        error instanceof Error
+          ? error.message
+          : 'The automation service could not confirm the connection. Auto-Reply was not enabled.',
       );
       return;
     }
