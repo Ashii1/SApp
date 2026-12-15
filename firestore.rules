@@ -1,0 +1,504 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Security Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function parentWorkspaceExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isParentWorkspaceOwner(userId) {
+      return parentWorkspaceExists(userId) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidKeywordList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 25 &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 80));
+    }
+
+    // Validation Blueprint: WorkspaceSettings
+    function isValidWorkspaceSettings(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'automationEnabled',
+        'defaultMode',
+        'defaultReplyTemplate',
+        'preventDuplicates',
+        'dedupePerUserPerPost',
+        'replyDelaySeconds',
+        'ignoreOwnComments',
+        'igAccountId',
+        'igUsername',
+        'igAccountType',
+        'igProfilePictureUrl',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'automationEnabled',
+        'defaultMode',
+        'defaultReplyTemplate',
+        'preventDuplicates',
+        'dedupePerUserPerPost',
+        'replyDelaySeconds',
+        'ignoreOwnComments',
+        'replyWindowHours',
+        'maxRepliesPerHour',
+        'blockedKeywords',
+        'igAccountId',
+        'igUsername',
+        'igAccountType',
+        'igProfilePictureUrl',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.ownerId == userId &&
+      data.automationEnabled is bool &&
+      data.defaultMode is string &&
+      data.defaultMode.size() <= 16 &&
+      data.defaultMode in ['all', 'keywords', 'off'] &&
+      data.defaultReplyTemplate is string &&
+      data.defaultReplyTemplate.size() <= 1000 &&
+      data.preventDuplicates is bool &&
+      data.dedupePerUserPerPost is bool &&
+      data.replyDelaySeconds is number &&
+      data.replyDelaySeconds >= 0 &&
+      data.replyDelaySeconds <= 300 &&
+      data.ignoreOwnComments is bool &&
+      (!('replyWindowHours' in data) || (data.replyWindowHours is number && data.replyWindowHours >= 0 && data.replyWindowHours <= 8760)) &&
+      (!('maxRepliesPerHour' in data) || (data.maxRepliesPerHour is number && data.maxRepliesPerHour >= 0 && data.maxRepliesPerHour <= 200)) &&
+      (!('blockedKeywords' in data) || isValidKeywordList(data.blockedKeywords)) &&
+      data.igAccountId is string &&
+      data.igAccountId.size() <= 128 &&
+      data.igUsername is string &&
+      data.igUsername.size() <= 100 &&
+      data.igAccountType is string &&
+      data.igAccountType.size() <= 64 &&
+      data.igProfilePictureUrl is string &&
+      data.igProfilePictureUrl.size() <= 1024 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AccountConfig (per Instagram account)
+    function isValidAccountConfig(data, userId, accountId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'igAccountId',
+        'igUsername',
+        'automationEnabled',
+        'defaultMode',
+        'defaultReplyTemplate',
+        'preventDuplicates',
+        'dedupePerUserPerPost',
+        'replyDelaySeconds',
+        'ignoreOwnComments',
+        'maxRepliesPerHour',
+        'blockedKeywords',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'igAccountId',
+        'igUsername',
+        'automationEnabled',
+        'defaultMode',
+        'defaultReplyTemplate',
+        'preventDuplicates',
+        'dedupePerUserPerPost',
+        'replyDelaySeconds',
+        'ignoreOwnComments',
+        'replyWindowHours',
+        'maxRepliesPerHour',
+        'blockedKeywords',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.ownerId == userId &&
+      data.igAccountId is string &&
+      isValidId(data.igAccountId) &&
+      data.igAccountId == accountId &&
+      data.igUsername is string &&
+      data.igUsername.size() <= 100 &&
+      data.automationEnabled is bool &&
+      data.defaultMode is string &&
+      data.defaultMode.size() <= 16 &&
+      data.defaultMode in ['all', 'keywords', 'off'] &&
+      data.defaultReplyTemplate is string &&
+      data.defaultReplyTemplate.size() <= 1000 &&
+      data.preventDuplicates is bool &&
+      data.dedupePerUserPerPost is bool &&
+      data.replyDelaySeconds is number &&
+      data.replyDelaySeconds >= 0 &&
+      data.replyDelaySeconds <= 300 &&
+      data.ignoreOwnComments is bool &&
+      (!('replyWindowHours' in data) || (data.replyWindowHours is number && data.replyWindowHours >= 0 && data.replyWindowHours <= 8760)) &&
+      data.maxRepliesPerHour is number &&
+      data.maxRepliesPerHour >= 0 &&
+      data.maxRepliesPerHour <= 200 &&
+      isValidKeywordList(data.blockedKeywords) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AutomationRule
+    function isValidAutomationRule(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'name',
+        'scope',
+        'mediaId',
+        'mediaCaption',
+        'mediaType',
+        'mediaThumbnailUrl',
+        'triggerType',
+        'matchType',
+        'keywords',
+        'replyText',
+        'priority',
+        'enabled',
+        'hitCount',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'igAccountId',
+        'igUsername',
+        'name',
+        'scope',
+        'mediaId',
+        'mediaCaption',
+        'mediaType',
+        'mediaThumbnailUrl',
+        'triggerType',
+        'matchType',
+        'keywords',
+        'replyText',
+        'priority',
+        'enabled',
+        'hitCount',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.ownerId == userId &&
+      (!('igAccountId' in data) || (data.igAccountId is string && data.igAccountId.size() <= 128)) &&
+      (!('igUsername' in data) || (data.igUsername is string && data.igUsername.size() <= 100)) &&
+      data.name is string &&
+      data.name.size() >= 1 &&
+      data.name.size() <= 120 &&
+      data.scope is string &&
+      data.scope.size() <= 16 &&
+      data.scope in ['global', 'media'] &&
+      data.mediaId is string &&
+      data.mediaId.size() <= 128 &&
+      data.mediaCaption is string &&
+      data.mediaCaption.size() <= 300 &&
+      data.mediaType is string &&
+      data.mediaType.size() <= 32 &&
+      data.mediaType in ['ALL', 'REELS', 'VIDEO', 'IMAGE', 'CAROUSEL_ALBUM'] &&
+      data.mediaThumbnailUrl is string &&
+      data.mediaThumbnailUrl.size() <= 1024 &&
+      data.triggerType is string &&
+      data.triggerType.size() <= 24 &&
+      data.triggerType in ['keywords', 'all_comments'] &&
+      data.matchType is string &&
+      data.matchType.size() <= 24 &&
+      data.matchType in ['contains', 'exact', 'starts_with'] &&
+      isValidKeywordList(data.keywords) &&
+      data.replyText is string &&
+      data.replyText.size() >= 1 &&
+      data.replyText.size() <= 1000 &&
+      data.priority is number &&
+      data.priority >= 1 &&
+      data.priority <= 100 &&
+      data.enabled is bool &&
+      data.hitCount is number &&
+      data.hitCount >= 0 &&
+      data.hitCount <= 10000000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ReplyLog
+    function isValidReplyLog(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'commentId',
+        'mediaId',
+        'mediaType',
+        'mediaCaption',
+        'commenterUsername',
+        'commentText',
+        'matchedRuleId',
+        'matchedRuleName',
+        'matchedKeyword',
+        'replyText',
+        'replyId',
+        'status',
+        'source',
+        'errorMessage',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'igAccountId',
+        'igUsername',
+        'commentId',
+        'mediaId',
+        'mediaType',
+        'mediaCaption',
+        'commenterUsername',
+        'commentText',
+        'matchedRuleId',
+        'matchedRuleName',
+        'matchedKeyword',
+        'replyText',
+        'replyId',
+        'status',
+        'source',
+        'errorMessage',
+        'createdAt'
+      ]) &&
+      data.ownerId is string &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.ownerId == userId &&
+      (!('igAccountId' in data) || (data.igAccountId is string && data.igAccountId.size() <= 128)) &&
+      (!('igUsername' in data) || (data.igUsername is string && data.igUsername.size() <= 100)) &&
+      data.commentId is string &&
+      data.commentId.size() >= 1 &&
+      data.commentId.size() <= 128 &&
+      data.mediaId is string &&
+      data.mediaId.size() <= 128 &&
+      data.mediaType is string &&
+      data.mediaType.size() <= 32 &&
+      data.mediaType in ['REELS', 'VIDEO', 'IMAGE', 'CAROUSEL_ALBUM', 'UNKNOWN'] &&
+      data.mediaCaption is string &&
+      data.mediaCaption.size() <= 300 &&
+      data.commenterUsername is string &&
+      data.commenterUsername.size() >= 1 &&
+      data.commenterUsername.size() <= 100 &&
+      data.commentText is string &&
+      data.commentText.size() <= 2200 &&
+      data.matchedRuleId is string &&
+      data.matchedRuleId.size() <= 128 &&
+      data.matchedRuleName is string &&
+      data.matchedRuleName.size() <= 120 &&
+      data.matchedKeyword is string &&
+      data.matchedKeyword.size() <= 100 &&
+      data.replyText is string &&
+      data.replyText.size() <= 1000 &&
+      data.replyId is string &&
+      data.replyId.size() <= 128 &&
+      data.status is string &&
+      data.status.size() <= 32 &&
+      data.status in ['replied', 'skipped_duplicate', 'skipped_disabled', 'skipped_no_match', 'skipped_own', 'failed'] &&
+      data.source is string &&
+      data.source.size() <= 16 &&
+      data.source in ['webhook', 'simulator', 'manual'] &&
+      data.errorMessage is string &&
+      data.errorMessage.size() <= 500 &&
+      data.createdAt is timestamp;
+    }
+
+    // Collection 1: Owner Workspace Settings
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidWorkspaceSettings(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidWorkspaceSettings(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Toggle automation master switch
+          incoming().diff(existing()).affectedKeys().hasOnly(['automationEnabled', 'updatedAt']) ||
+          // Action: Update automation rules configuration
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'automationEnabled',
+            'defaultMode',
+            'defaultReplyTemplate',
+            'preventDuplicates',
+            'dedupePerUserPerPost',
+            'replyDelaySeconds',
+            'ignoreOwnComments',
+            'replyWindowHours',
+            'maxRepliesPerHour',
+            'blockedKeywords',
+            'updatedAt'
+          ]) ||
+          // Action: Sync connected Instagram Professional account metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'igAccountId',
+            'igUsername',
+            'igAccountType',
+            'igProfilePictureUrl',
+            'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      // Collection 1b: Per-Instagram-Account Isolated Automation Settings
+      match /accountConfigs/{accountId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(accountId) && isParentWorkspaceOwner(userId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isValidAccountConfig(incoming(), userId, accountId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentWorkspaceOwner(userId);
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isValidAccountConfig(incoming(), userId, accountId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().igAccountId == existing().igAccountId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isParentWorkspaceOwner(userId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['automationEnabled', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'igUsername',
+              'automationEnabled',
+              'defaultMode',
+              'defaultReplyTemplate',
+              'preventDuplicates',
+              'dedupePerUserPerPost',
+              'replyDelaySeconds',
+              'ignoreOwnComments',
+              'replyWindowHours',
+              'maxRepliesPerHour',
+              'blockedKeywords',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isParentWorkspaceOwner(userId);
+      }
+
+      // Collection 2: Keyword & Per-Reel/Post Automation Rules
+      match /rules/{ruleId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(ruleId) && isParentWorkspaceOwner(userId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(ruleId) &&
+          isValidAutomationRule(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentWorkspaceOwner(userId);
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(ruleId) &&
+          isValidAutomationRule(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isParentWorkspaceOwner(userId) &&
+          (
+            // Action: Toggle rule enabled status
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+            // Action: Update rule trigger/reply settings
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'igAccountId',
+              'igUsername',
+              'name',
+              'scope',
+              'mediaId',
+              'mediaCaption',
+              'mediaType',
+              'mediaThumbnailUrl',
+              'triggerType',
+              'matchType',
+              'keywords',
+              'replyText',
+              'priority',
+              'enabled',
+              'updatedAt'
+            ]) ||
+            // Action: Increment rule match counter
+            incoming().diff(existing()).affectedKeys().hasOnly(['hitCount', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(ruleId) &&
+          isParentWorkspaceOwner(userId);
+      }
+
+      // Collection 3: Immutable Comment & Reply History Logs
+      match /replyLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId) && isParentWorkspaceOwner(userId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidReplyLog(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          isParentWorkspaceOwner(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isParentWorkspaceOwner(userId);
+      }
+    }
+  }
+}

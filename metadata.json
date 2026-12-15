@@ -1,0 +1,6 @@
+{
+  "name": "Sheru Auto Reply — Private Edition",
+  "description": "Private Instagram Professional comment automation dashboard with Meta OAuth, webhook processing, keyword rules, per-Reel overrides, and reply history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

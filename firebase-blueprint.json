@@ -1,0 +1,455 @@
+{
+  "entities": {
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Owner-scoped Instagram auto-reply configuration and active connected account metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the private workspace owner."
+        },
+        "automationEnabled": {
+          "type": "boolean",
+          "description": "Master switch to instantly enable or disable all auto-replies."
+        },
+        "defaultMode": {
+          "type": "string",
+          "enum": ["all", "keywords", "off"],
+          "description": "Default comment matching mode when no specific post override applies."
+        },
+        "defaultReplyTemplate": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Default reply message template supporting {username} interpolation."
+        },
+        "preventDuplicates": {
+          "type": "boolean",
+          "description": "Prevent replying more than once to the same comment ID."
+        },
+        "dedupePerUserPerPost": {
+          "type": "boolean",
+          "description": "Prevent replying more than once to the same commenter on the same Reel or post."
+        },
+        "replyDelaySeconds": {
+          "type": "number",
+          "description": "Optional delay in seconds before sending an auto-reply (0-300)."
+        },
+        "ignoreOwnComments": {
+          "type": "boolean",
+          "description": "Skip comments authored by the connected Instagram account itself."
+        },
+        "replyWindowHours": {
+          "type": "number",
+          "description": "Maximum comment age in hours to auto-reply to (0-8760; default 24; 0 means all time up to 365 days)."
+        },
+        "maxRepliesPerHour": {
+          "type": "number",
+          "description": "Hourly reply safety cap (0-200; 0 means unlimited)."
+        },
+        "blockedKeywords": {
+          "type": "array",
+          "description": "Bounded list of up to 25 spam/blocked keywords to skip."
+        },
+        "igAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Active connected Instagram Professional Account ID."
+        },
+        "igUsername": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Active connected Instagram Professional username."
+        },
+        "igAccountType": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Instagram account type such as BUSINESS or MEDIA_CREATOR."
+        },
+        "igProfilePictureUrl": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Profile picture URL of the active connected Instagram account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "automationEnabled",
+        "defaultMode",
+        "defaultReplyTemplate",
+        "preventDuplicates",
+        "dedupePerUserPerPost",
+        "replyDelaySeconds",
+        "ignoreOwnComments",
+        "igAccountId",
+        "igUsername",
+        "igAccountType",
+        "igProfilePictureUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccountConfig": {
+      "title": "AccountConfig",
+      "description": "Per-Instagram-account isolated automation configuration so one account never overrides another.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "igAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Instagram Professional Account ID."
+        },
+        "igUsername": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Instagram username for this isolated configuration."
+        },
+        "automationEnabled": {
+          "type": "boolean",
+          "description": "Independent auto-reply on/off switch for this Instagram account."
+        },
+        "defaultMode": {
+          "type": "string",
+          "enum": ["all", "keywords", "off"],
+          "description": "Default comment matching mode for this Instagram account."
+        },
+        "defaultReplyTemplate": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Default reply template for this Instagram account."
+        },
+        "preventDuplicates": {
+          "type": "boolean",
+          "description": "Prevent replying twice to the same comment on this account."
+        },
+        "dedupePerUserPerPost": {
+          "type": "boolean",
+          "description": "Limit to one reply per commenter per Reel on this account."
+        },
+        "replyDelaySeconds": {
+          "type": "number",
+          "description": "Delay in seconds before replying (0-300)."
+        },
+        "ignoreOwnComments": {
+          "type": "boolean",
+          "description": "Ignore comments authored by this Instagram account."
+        },
+        "replyWindowHours": {
+          "type": "number",
+          "description": "Maximum comment age in hours to auto-reply to for this account (0-8760; default 24; 0 means all time up to 365 days)."
+        },
+        "maxRepliesPerHour": {
+          "type": "number",
+          "description": "Hourly reply safety limit for this account (0-200; 0 = unlimited)."
+        },
+        "blockedKeywords": {
+          "type": "array",
+          "description": "Bounded list of up to 25 blocked/spam keywords to skip."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account config was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "igAccountId",
+        "igUsername",
+        "automationEnabled",
+        "defaultMode",
+        "defaultReplyTemplate",
+        "preventDuplicates",
+        "dedupePerUserPerPost",
+        "replyDelaySeconds",
+        "ignoreOwnComments",
+        "maxRepliesPerHour",
+        "blockedKeywords",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AutomationRule": {
+      "title": "AutomationRule",
+      "description": "Keyword-based or per-Reel/post Instagram comment auto-reply rule isolated by Instagram account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the rule owner."
+        },
+        "igAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Instagram Professional Account ID this rule belongs to."
+        },
+        "igUsername": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Instagram username this rule belongs to."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable name for the rule."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["global", "media"],
+          "description": "Whether the rule applies globally or to an individual Reel or post."
+        },
+        "mediaId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Instagram Media ID when scope is media; empty string for global rules."
+        },
+        "mediaCaption": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Caption excerpt of the targeted Reel or post."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["ALL", "REELS", "VIDEO", "IMAGE", "CAROUSEL_ALBUM"],
+          "description": "Instagram media type targeted by this rule."
+        },
+        "mediaThumbnailUrl": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Thumbnail URL of the targeted Reel or post."
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": ["keywords", "all_comments"],
+          "description": "Trigger on selected keywords or every comment."
+        },
+        "matchType": {
+          "type": "string",
+          "enum": ["contains", "exact", "starts_with"],
+          "description": "How keywords are matched against incoming comment text."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Bounded list of up to 25 trigger keywords (case-insensitive)."
+        },
+        "replyText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Automated reply message sent to matching comments."
+        },
+        "priority": {
+          "type": "number",
+          "description": "Rule evaluation order from 1 (highest) to 100 (lowest)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this individual rule is active."
+        },
+        "hitCount": {
+          "type": "number",
+          "description": "Counter of replies triggered by this rule."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when rule was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "scope",
+        "mediaId",
+        "mediaCaption",
+        "mediaType",
+        "mediaThumbnailUrl",
+        "triggerType",
+        "matchType",
+        "keywords",
+        "replyText",
+        "priority",
+        "enabled",
+        "hitCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReplyLog": {
+      "title": "ReplyLog",
+      "description": "Immutable record of an incoming Instagram comment and the automation outcome isolated by Instagram account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "igAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Instagram Professional Account ID where this comment occurred."
+        },
+        "igUsername": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Instagram username where this comment occurred."
+        },
+        "commentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Instagram Comment ID used for duplicate prevention."
+        },
+        "mediaId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Instagram Media ID where the comment was posted."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["REELS", "VIDEO", "IMAGE", "CAROUSEL_ALBUM", "UNKNOWN"],
+          "description": "Type of media commented on."
+        },
+        "mediaCaption": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Caption excerpt of the post or Reel."
+        },
+        "commenterUsername": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Instagram username of the commenter."
+        },
+        "commentText": {
+          "type": "string",
+          "maxLength": 2200,
+          "description": "Original incoming comment text."
+        },
+        "matchedRuleId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of the rule that matched, or empty string."
+        },
+        "matchedRuleName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Name of the rule that matched, or Default Fallback."
+        },
+        "matchedKeyword": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Keyword that triggered the rule, if applicable."
+        },
+        "replyText": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Rendered reply text sent back to Instagram."
+        },
+        "replyId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Instagram Graph API ID of the created reply comment."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "replied",
+            "skipped_duplicate",
+            "skipped_disabled",
+            "skipped_no_match",
+            "skipped_own",
+            "failed"
+          ],
+          "description": "Processing outcome for this comment."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["webhook", "simulator", "manual"],
+          "description": "Whether this event came from a live Meta webhook, the dashboard rule tester, or a manual reply."
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Error detail if the Instagram reply API call failed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when log entry was recorded."
+        }
+      },
+      "required": [
+        "ownerId",
+        "commentId",
+        "mediaId",
+        "mediaType",
+        "mediaCaption",
+        "commenterUsername",
+        "commentText",
+        "matchedRuleId",
+        "matchedRuleName",
+        "matchedKeyword",
+        "replyText",
+        "replyId",
+        "status",
+        "source",
+        "errorMessage",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Owner-isolated Instagram workspace metadata and fallback defaults."
+    },
+    "/users/{userId}/accountConfigs/{igAccountId}": {
+      "schema": { "$ref": "#/entities/AccountConfig" },
+      "description": "Per-Instagram-account isolated automation settings (auto-reply switch, rate limit, blocked keywords, delay, template)."
+    },
+    "/users/{userId}/rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AutomationRule" },
+      "description": "Keyword and per-Reel/post auto-reply rules isolated by Instagram account."
+    },
+    "/users/{userId}/replyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReplyLog" },
+      "description": "Immutable comment and auto-reply processing history isolated by Instagram account."
+    }
+  }
+}
