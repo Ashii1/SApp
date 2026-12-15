@@ -258,15 +258,19 @@ export function useWorkspaceData() {
       (error) => {
         // Snapshot callbacks run outside React's render lifecycle; throwing here can
         // produce an uncaught browser error. Keep the last known settings on screen.
+        const firestoreError = error as { code?: string; message?: string };
+        const errorCode = firestoreError?.code || 'unknown';
+        const errorMessage = firestoreError?.message || String(error);
         console.error('Workspace settings listener failed:', {
-          error,
+          code: errorCode,
+          message: errorMessage,
           path: userPath,
           userId: uid,
         });
         setLoadingWorkspace(false);
         showToast(
           'error',
-          'Workspace settings could not be refreshed. Your last loaded view is being kept.',
+          `Firestore settings error (${errorCode}): ${errorMessage.slice(0, 220)}`,
         );
       },
     );
