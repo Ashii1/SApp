@@ -1933,6 +1933,23 @@ app.post('/api/automation/sync', (req, res) => {
     automationRuntime.activeIgAccount?.igAccountId ||
     'default';
 
+  // Never report an enabled sync unless this server can actually access the
+  // selected Instagram account's token. Otherwise the UI can show ON while
+  // the background worker has no account with which it can reply.
+  const connectedTargetAccount =
+    targetAccountId !== 'default'
+      ? findConnectedMetaAccountById(targetAccountId)
+      : activeSessionAccount || automationRuntime.activeIgAccount;
+  if (rawSettings.automationEnabled === true && !connectedTargetAccount?.pageAccessToken) {
+    res.status(409).json({
+      error: 'Instagram is not connected to the automation service for this account. Reconnect the Instagram Professional account, then enable Auto-Reply again.',
+    });
+    return;
+  }
+  if (connectedTargetAccount) {
+    setActiveWebhookAccount(connectedTargetAccount);
+  }
+
   const blockedKeywords = Array.isArray(rawSettings.blockedKeywords)
     ? rawSettings.blockedKeywords
         .map((k) => String(k || '').trim().slice(0, 80))
