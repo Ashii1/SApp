@@ -169,9 +169,20 @@ export function useWorkspaceData() {
       const workspaceRef = doc(db, 'users', uid);
       try {
         const snap = await getDoc(workspaceRef);
-        if (!snap.exists() && initializedUidRef.current !== uid) {
+        if (!active) return;
+
+        if (snap.exists()) {
+          // Hydrate from the one-time read as well as the realtime listener.
+          // This prevents every workspace tab remaining on its loading skeleton
+          // if the initial snapshot callback is delayed or unavailable.
+          setBaseSettings(snap.data() as WorkspaceSettings);
+          setLoadingWorkspace(false);
+          return;
+        }
+
+        if (initializedUidRef.current !== uid) {
           initializedUidRef.current = uid;
-          await setDoc(workspaceRef, {
+          const initialSettings: WorkspaceSettings = {
             ownerId: uid,
             automationEnabled: false,
             defaultMode: 'keywords',
@@ -184,6 +195,11 @@ export function useWorkspaceData() {
             igUsername: '',
             igAccountType: '',
             igProfilePictureUrl: '',
+          };
+          setBaseSettings(initialSettings);
+          setLoadingWorkspace(false);
+          await setDoc(workspaceRef, {
+            ...initialSettings,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -218,7 +234,11 @@ export function useWorkspaceData() {
           setLoadingWorkspace(false);
         }
       },
-      (error) => handleFirestoreError(error, OperationType.GET, userPath),
+      (error) => {
+        // The one-time getDoc bootstrap has already hydrated settings when possible.
+        setLoadingWorkspace(false);
+        handleFirestoreError(error, OperationType.GET, userPath);
+      },
     );
 
     const configsQuery = query(collection(db, 'users', uid, 'accountConfigs'), limit(50));
