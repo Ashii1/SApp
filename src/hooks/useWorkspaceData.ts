@@ -916,18 +916,8 @@ export function useWorkspaceData() {
     if (!uid || !settings) return;
     const nextValue = !settings.automationEnabled;
 
-    // Push pause/resume state to Express IMMEDIATELY (zero debounce gap) so turning Off cancels all queued replies & stops polling right away
-    try {
-      const dedupe = collectSyncDedupeIds(logsRef.current);
-      await syncEngineToServer({
-        settings: { ...settings, automationEnabled: nextValue },
-        rules,
-        ...dedupe,
-      });
-    } catch {
-      // Non-fatal: reactive sync effect will also retry
-    }
-
+    // Persist the user's choice first. A slow/unavailable Express sync must never
+    // block the Firestore update or leave the toggle appearing unresponsive.
     if (activeAccountId && SCHEMA_LIMITS.ID_PATTERN.test(activeAccountId)) {
       const configPath = `users/${uid}/accountConfigs/${activeAccountId}`;
       const configRef = doc(db, 'users', uid, 'accountConfigs', activeAccountId);
@@ -959,35 +949,52 @@ export function useWorkspaceData() {
             updatedAt: serverTimestamp(),
           });
         }
-        void refreshMetaStatus();
-        showToast(
-          'success',
-          nextValue
-            ? `Auto-reply resumed for @${activeAccountUsername || 'this account'} (newest comments first).`
-            : `Auto-reply stopped completely for @${activeAccountUsername || 'this account'}. No comments will be fetched until turned back on.`,
-        );
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, configPath);
+        return;
       }
+    } else {
+      const userPath = `users/${uid}`;
+      try {
+        await updateDoc(doc(db, 'users', uid), {
+          automationEnabled: nextValue,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, userPath);
+        return;
+      }
+    }
+
+    // Firestore is now the source of truth. Sync the engine afterwards; the
+    // settings subscription also triggers the normal retrying sync effect.
+    try {
+      const dedupe = collectSyncDedupeIds(logsRef.current);
+      await syncEngineToServer({
+        settings: { ...settings, automationEnabled: nextValue },
+        rules,
+        ...dedupe,
+      });
+    } catch (error) {
+      console.error('Automation setting saved, but engine sync failed:', error);
+      showToast(
+        'error',
+        'Your Auto-Reply setting was saved, but the automation service could not sync yet. It will retry automatically.',
+      );
       return;
     }
 
-    const userPath = `users/${uid}`;
-    try {
-      await updateDoc(doc(db, 'users', uid), {
-        automationEnabled: nextValue,
-        updatedAt: serverTimestamp(),
-      });
-      void refreshMetaStatus();
-      showToast(
-        'success',
-        nextValue
-          ? 'Auto-reply resumed (processing newest comments first).'
+    void refreshMetaStatus();
+    showToast(
+      'success',
+      nextValue
+        ? activeAccountId
+          ? `Auto-reply resumed for @${activeAccountUsername || 'this account'} (newest comments first).`
+          : 'Auto-reply resumed (processing newest comments first).'
+        : activeAccountId
+          ? `Auto-reply stopped completely for @${activeAccountUsername || 'this account'}. No comments will be fetched until turned back on.`
           : 'Auto-reply stopped completely. No comments will be fetched until turned back on.',
-      );
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, userPath);
-    }
+    );
   }, [
     uid,
     settings,
