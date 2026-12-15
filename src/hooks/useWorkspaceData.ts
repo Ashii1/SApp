@@ -206,7 +206,28 @@ export function useWorkspaceData() {
         }
       } catch (error) {
         if (active) {
-          handleFirestoreError(error, OperationType.WRITE, workspacePath);
+          // Keep the workspace usable if the initial Firestore read is temporarily unavailable.
+          // The realtime listener below can replace these defaults with saved settings once it reconnects.
+          console.error('Workspace bootstrap failed:', error);
+          setBaseSettings({
+            ownerId: uid,
+            automationEnabled: false,
+            defaultMode: 'keywords',
+            defaultReplyTemplate: DEFAULT_REPLY_TEMPLATE,
+            preventDuplicates: true,
+            dedupePerUserPerPost: false,
+            replyDelaySeconds: 0,
+            ignoreOwnComments: true,
+            igAccountId: '',
+            igUsername: '',
+            igAccountType: '',
+            igProfilePictureUrl: '',
+          });
+          setLoadingWorkspace(false);
+          showToast(
+            'error',
+            'Could not load saved workspace settings. Showing a temporary view while the connection retries.',
+          );
         }
       }
     };
@@ -235,9 +256,18 @@ export function useWorkspaceData() {
         }
       },
       (error) => {
-        // The one-time getDoc bootstrap has already hydrated settings when possible.
+        // Snapshot callbacks run outside React's render lifecycle; throwing here can
+        // produce an uncaught browser error. Keep the last known settings on screen.
+        console.error('Workspace settings listener failed:', {
+          error,
+          path: userPath,
+          userId: uid,
+        });
         setLoadingWorkspace(false);
-        handleFirestoreError(error, OperationType.GET, userPath);
+        showToast(
+          'error',
+          'Workspace settings could not be refreshed. Your last loaded view is being kept.',
+        );
       },
     );
 
